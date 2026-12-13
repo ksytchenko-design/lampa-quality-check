@@ -1,0 +1,1 @@
+# lampa-quality-check
