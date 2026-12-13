@@ -1,4 +1,4 @@
-/* Lampa Quality Check v0.1.0 — local TorrServer /ffp only. */
+/* Lampa Quality Check v0.1.1 — local TorrServer /ffp only. */
 (function (root) {
   'use strict';
   var UNKNOWN = 'Не подтверждено';
@@ -34,11 +34,12 @@
       if(/content light level/i.test(t)) cll=true;
     });
     var pq=transfer==='smpte2084', hlg=transfer==='arib-std-b67';
+    var dvProfile=dv?number(dv.dv_profile):null, dvCompat=dv?number(dv.dv_bl_signal_compatibility_id):null;
+    var dvHdr10=dvProfile===8 && dvCompat===1;
     var hdr10=pq && prim==='bt2020' && d===10 && !dv;
     var f=fps(v.avg_frame_rate)||fps(v.r_frame_rate), vb=number(v.bit_rate), tags=v.tags||{}, tagBps=number(tags.BPS||tags['BPS-eng']);
     var total=number((m.format||{}).bit_rate), fmt=m.format||{}, estimated=!total&&number(fmt.size)&&number(fmt.duration)?Number(fmt.size)*8/Number(fmt.duration):null;
-    var rows=[['Разрешение',w&&h?w+' × '+h:UNKNOWN],['Кодек',known(v.codec_name)?v.codec_name.toUpperCase()+(known(v.profile)?' / '+v.profile:''):UNKNOWN],['Глубина цвета',d?d+' бит':UNKNOWN],['Частота кадров',f?f.toFixed(3)+' кадр/с':UNKNOWN],['Битрейт видео (FFprobe)',rate(vb)],['Битрейт контейнера',total?rate(total):estimated?'~ '+rate(estimated)+' (расчёт по размеру/длительности)':UNKNOWN],['Цветовые параметры',[prim,matrix,transfer].map(function(x){return x||UNKNOWN;}).join(' / ')],['HDR-сигнал',pq?'PQ (HDR)':hlg?'HLG':transfer?'Передаточная функция: '+transfer:UNKNOWN],['HDR10',hdr10?'Сигнал совместим с HDR10'+(mastering?' / mastering metadata':'')+(cll?' / MaxCLL metadata':''):UNKNOWN],['HDR10+',h10plus?'Обнаружены метаданные HDR10+':UNKNOWN],['Dolby Vision',dv?'Обнаружены метаданные'+(number(dv.dv_profile)?' / профиль '+dv.dv_profile+(number(dv.dv_bl_signal_compatibility_id)?' (BL compatibility ID '+dv.dv_bl_signal_compatibility_id+')':''):''):UNKNOWN]];
-    if(!vb&&tagBps) rows.push(['Битрейт из тега файла (не измерен)',rate(tagBps)]);
+    var rows=[['Разрешение',w&&h?w+' × '+h:UNKNOWN],['Кодек',known(v.codec_name)?v.codec_name.toUpperCase()+(known(v.profile)?' / '+v.profile:''):UNKNOWN],['Глубина цвета',d?d+' бит':UNKNOWN],['Частота кадров',f?f.toFixed(3)+' кадр/с':UNKNOWN],['Битрейт видео (FFprobe)',vb?rate(vb):tagBps?rate(tagBps)+' (тег файла, не измерен)':UNKNOWN],['Битрейт контейнера',total?rate(total):estimated?'~ '+rate(estimated)+' (расчёт по размеру/длительности)':UNKNOWN],['Цветовые параметры',[prim,matrix,transfer].map(function(x){return x||UNKNOWN;}).join(' / ')],['HDR-сигнал',pq?'PQ (HDR)':hlg?'HLG':transfer?'Передаточная функция: '+transfer:UNKNOWN],['HDR10',dvHdr10?'Совместимый базовый слой (Dolby Vision 8.1)':hdr10?'Сигнал совместим с HDR10'+(mastering?' / mastering metadata':'')+(cll?' / MaxCLL metadata':''):UNKNOWN],['HDR10+',h10plus?'Обнаружены метаданные HDR10+':'Не обнаружено при текущем анализе'],['Dolby Vision',dv?'Обнаружены метаданные'+(number(dv.dv_profile)?' / профиль '+(dvHdr10?'8.1':dvProfile===8&&dvCompat===4?'8.4':dvProfile===8&&dvCompat===2?'8.2':dv.dv_profile)+(number(dv.dv_bl_signal_compatibility_id)?' (BL compatibility ID '+dv.dv_bl_signal_compatibility_id+')':''):''):UNKNOWN]];
     var title=String(declared||''), warnings=[], notes=[];
     if(/\b(2160p|4k|uhd)\b/i.test(title)&&w&&h&&Math.max(w,h)< 3800) warnings.push('Заявлено 4K/UHD, но размеры кадра ниже обычного 4K: '+w+' × '+h+'.');
     if(/\b(hevc|h[. ]?265|x265)\b/i.test(title)&&known(v.codec_name)&&v.codec_name!=='hevc') warnings.push('Заявлен HEVC, фактический кодек: '+v.codec_name+'.');
@@ -71,7 +72,7 @@
     try{var req=new L.Reguest();req.timeout(30000);
       req['native'](url,function(raw){var m=normalize(raw);if(m&&m.streams.length){cache[url]={time:Date.now(),data:m};finish(m,'');}else finish(null,'TorrServer не вернул данные FFprobe.');},function(err){finish(null,'FFprobe недоступен или анализ не завершён'+(err&&err.status?' (HTTP '+err.status+')':'')+'.');},false,opts);
     }catch(e){finish(null,'Не удалось выполнить запрос к TorrServer.');}}
-  function render(panel,result,error){panel.empty();panel.append($('<div>').css({'font-weight':'bold','margin-bottom':'.45em'}).text('Quality Check · собственный TorrServer'));
+  function render(panel,result,error){panel.empty();panel.append($('<div>').css({'font-weight':'bold','margin-bottom':'.45em'}).text('Quality Check v0.1.1 · FFprobe TorrServer'));
     if(!result){panel.append($('<div>').text(error||'Видеопоток не найден.'));return;}
     result.rows.forEach(function(r){panel.append($('<div>').text(r[0]+': '+r[1]));});
     result.warnings.forEach(function(s){panel.append($('<div>').css('color','#ffb266').text('Несоответствие: '+s));});
