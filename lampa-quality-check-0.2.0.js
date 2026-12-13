@@ -112,11 +112,11 @@ if(typeof module==='object'&&module.exports){module.exports=core;return;}
   }
   function title(el){return el.Title||el.title||el.name||el.filename||'';}
   function pump(){if(running)return;while(jobs.length&&!alive(jobs[0]))jobs.shift();if(!jobs.length)return;var j=jobs.shift();running=true;var finished=false;
-    function finish(m,e,meta){if(finished)return;finished=true;running=false;j.item.removeData('lqcQueued');if(alive(j)){if(m){var r=C.analyze(m,title(j.el));if(r){if(j.mode==='list'){if(meta&&meta.id)save(j.key,{hash:meta.hash,id:meta.id,m:m});compact(j.panel,r);}else detail(j.panel,r,'');}else if(j.mode==='list')status(j.panel,'Видео не найдено','#ffd18a');else detail(j.panel,null,'Видео не найдено');}else if(j.mode==='list')status(j.panel,e||'Не проверено','#ffd18a');else detail(j.panel,null,e);}root.setTimeout(pump,0);}
+    function finish(m,e,meta){if(finished)return;finished=true;running=false;j.item.removeData('lqcQueued');if(alive(j)){if(m){var r=C.analyze(m,title(j.el));if(r){if(j.mode==='list'){if(meta&&meta.id&&(j.hash||j.link))save(j.key,{hash:meta.hash,id:meta.id,m:m});compact(j.panel,r);}else detail(j.panel,r,'');}else if(j.mode==='list')status(j.panel,'Видео не найдено','#ffd18a');else detail(j.panel,null,'Видео не найдено');}else if(j.mode==='list')status(j.panel,e||'Не проверено','#ffd18a');else detail(j.panel,null,e);}root.setTimeout(pump,0);}
     try{
       if(!j.host)return finish(null,'TorrServer не настроен');
       if(j.mode==='file'){var id=Number(j.el.id);if(!j.hash||!isFinite(id)||id<1||id%1)return finish(null,'Не определён файл');return probe(j.host,j.hash,id,finish);}
-      var saved=cached(j.key);if(saved)return finish(saved.m,'',saved);
+      var saved=(j.hash||j.link)?cached(j.key):null;if(saved)return finish(saved.m,'',saved);
       function still(){if(alive(j))return true;finish(null,'');return false;}
       function inspect(hash,r,attempt){if(!still())return;var obj=r&&r.torrent?r.torrent:r,files=obj&&obj.file_stats,p=C.pickFiles(files);
         if(p.kind==='multiple')return finish(null,p.count+' видеофайлов · открой раздачу');
@@ -140,14 +140,14 @@ if(typeof module==='object'&&module.exports){module.exports=core;return;}
     var host=base(),link=linkOf(el),hash=hashOf(el,link),key=host+'|release|'+(hash||link),j={el:el,item:item,panel:panel,host:host,hash:hash,link:link,key:key,epoch:epoch,mode:file?'file':'list'};
     var result=!file&&(hash||link)?cached(key):null;if(result){compact(panel,C.analyze(result.m,title(el)));return;}
     status(panel,'Не проверено');
-    function start(){if(!alive(j))return;root.clearTimeout(focusTimer);focusTimer=root.setTimeout(function(){if(alive(j)){var c=!file&&cached(key);if(c){compact(panel,C.analyze(c.m,title(el)));return;}enqueue(j);}},file?100:950);}
+    function start(){if(mode!==j.mode||!$.contains(root.document,item[0]))return;j.epoch=epoch;j.host=base();j.key=j.host+'|release|'+(j.hash||j.link);if(!alive(j))return;root.clearTimeout(focusTimer);focusTimer=root.setTimeout(function(){if(alive(j)){var c=!file&&(j.hash||j.link)&&cached(j.key);if(c){compact(panel,C.analyze(c.m,title(el)));return;}enqueue(j);}},file?100:950);}
     item.on('hover:focus.lqc2',start);item.on('hover:blur.lqc2',function(){root.clearTimeout(focusTimer);});
     if(file&&e.items&&e.items.length===1)root.setTimeout(start,0);
     else if(item.hasClass('focus'))root.setTimeout(start,0);
   }
   function init(){if(installed)return;installed=true;
     L.Listener.follow('torrent',function(e){if(!e)return;try{if(e.type==='list_open'||e.type==='open')reset('list');if(e.type==='render'){if(mode!=='list')reset('list');mount(e,false);}if(e.type==='list_close'||e.type==='close')reset('other');}catch(x){}});
-    L.Listener.follow('torrent_file',function(e){if(!e)return;try{if(e.type==='list_open')reset('file');if(e.type==='render'){if(mode!=='file')reset('file');mount(e,true);}if(e.type==='list_close'){reset('list');$('.lqc2').each(function(){var p=$(this),it=p.parent();if(it.data('lqc2'))it.removeData('lqc2');});}}catch(x){}});
+    L.Listener.follow('torrent_file',function(e){if(!e)return;try{if(e.type==='list_open')reset('file');if(e.type==='render'){if(mode!=='file')reset('file');mount(e,true);}if(e.type==='list_close')reset('list');}catch(x){}});
   }
   if(root.appready)init();else L.Listener.follow('app',function(e){if(e.type==='ready')init();});
 })(root,core);
